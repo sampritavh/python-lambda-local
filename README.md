@@ -68,8 +68,65 @@ Exit code is 0 on success, 1 on handler error/timeout, 2 on bad arguments.
   `Runtime.ExitError` (process died).
 - Logging uses Lambda's `[LEVEL] timestamp request-id message` format.
 
-Not emulated: the 6 MB payload cap, memory limits, `/tmp` size, the real AWS
-runtime image. Use `sam local invoke` when you need those.
+### Limitations
+
+This tool runs your handler with **your machine's Python and installed packages**,
+not inside the Lambda runtime. Things it does not do:
+
+- **Different OS and Python.** It runs on your OS (often macOS) with whatever Python
+  you installed it under, which may be a version Lambda doesn't offer yet.
+- **Compiled packages may differ.** Packages with compiled parts (psycopg2,
+  cryptography, pydantic-core, numpy, …) use your machine's builds. Code that works
+  here can still fail on Lambda's Linux builds; `sam build` catches this.
+- **No limits on memory, payload size or startup.** `--memory` sets
+  `context.memory_limit_in_mb` but doesn't cap memory use. The 6 MB request/response
+  limit isn't enforced, and import time isn't held to Lambda's 10-second init limit.
+- **Full file system access.** The handler can read and write anywhere. In Lambda the
+  code directory is read-only and only `/tmp` is writable.
+- **Working directory isn't changed.** Lambda runs your handler from the code
+  directory (`/var/task`). Here it runs from wherever you start the command, so a
+  relative path like `open("config.json")` only works if you run from that folder.
+- **No `template.yaml` and no automatic layers.** Pass the handler, timeout and env
+  vars as flags, and add each layer's `python/` folder with `-l`.
+- **No API Gateway or invoke endpoint, and no event generator.** There is no
+  equivalent of `sam local start-api`, `sam local start-lambda` or
+  `sam local generate-event`.
+- **No X-Ray trace header, Lambda extensions or Lambda Insights.**
+- **No `pdb` from the CLI.** The handler runs in a child process with no terminal
+  input, so `breakpoint()` won't stop. Use the `call()` API from a test or your IDE
+  to debug.
+- **Local AWS credentials.** boto3 calls use the credentials in your shell, not the
+  function's role, so a call that works here can still be denied in AWS. SAM behaves
+  the same way.
+
+### Compared with `sam local invoke`
+
+[AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-local-invoke.html)
+runs your function in a Docker container built from AWS's Lambda runtime image, so it
+is much closer to production. This tool is for the fast edit-and-run loop; use SAM
+before you deploy.
+
+| | python-lambda-local | `sam local invoke` |
+| --- | --- | --- |
+| Needs Docker | No | Yes |
+| Time per run | About 100 ms | A few seconds (container start) |
+| OS / Python | Your machine's | Amazon Linux, the runtime in your template |
+| Compiled packages | Your machine's builds | Linux builds via `sam build` |
+| CPU architecture | Your machine's | arm64 or x86_64, per template |
+| Configuration | CLI flags | `template.yaml` |
+| Layers | Manual, via `-l` | Automatic |
+| Memory limit | Not enforced | Enforced |
+| File system | Unrestricted | Read-only code, writable `/tmp` |
+| Working directory | Where you run it | Code directory |
+| Timeouts stop the handler | Yes | Yes |
+| Lambda-style error responses | Yes | Yes |
+| API Gateway / invoke endpoint | No | `start-api` / `start-lambda` |
+| Run inside pytest | Yes, via `call()` | No |
+| Result on stdout, logs on stderr | Yes | Mixed with SAM's own output |
+
+A good split: run `python-lambda-local` (or `call()` in your tests) while writing
+the handler, then `sam build && sam local invoke` before deploying, especially when
+you depend on compiled packages, layers or API Gateway.
 
 ## Python API
 
