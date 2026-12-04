@@ -1,4 +1,6 @@
-# lambda-local
+# python-lambda-local (modern)
+
+[![test](https://github.com/sampritavh/python-lambda-local/actions/workflows/test.yml/badge.svg)](https://github.com/sampritavh/python-lambda-local/actions/workflows/test.yml)
 
 Run AWS Lambda Python handlers on your machine. A modern, dependency-free
 replacement for [python-lambda-local](https://pypi.org/project/python-lambda-local/)
@@ -10,13 +12,15 @@ Same CLI name (`python-lambda-local`), same flags, same `lambda_local.main.call`
 ## Install (once)
 
 ```bash
-uv tool install --editable ~/Projects/python-lambda-local
+uv tool install git+https://github.com/sampritavh/python-lambda-local
 ```
+
+or with pip: `pip install git+https://github.com/sampritavh/python-lambda-local`.
 
 To pin the interpreter your Lambda runtime uses, e.g. python3.13:
 
 ```bash
-uv tool install --editable --python 3.13 --force ~/Projects/python-lambda-local
+uv tool install --python 3.13 --force git+https://github.com/sampritavh/python-lambda-local
 ```
 
 ## CLI
@@ -84,5 +88,19 @@ res.ok, res.result, res.error_type, res.duration_ms
 ## Development
 
 ```bash
+git clone https://github.com/sampritavh/python-lambda-local
+cd python-lambda-local
 uv sync && uv run pytest
 ```
+
+Issues and pull requests are welcome.
+
+## Credits
+
+Inspired by [HDE/python-lambda-local](https://github.com/HDE/python-lambda-local),
+which this project keeps CLI- and API-compatible with. This is an independent
+rewrite, not a fork.
+
+## License
+
+MIT
